@@ -1,6 +1,19 @@
 import APIBase from './httpBase'
 import type { Account, BankAccount, Paginated, Party, Product, ProductGroup, Warehouse } from '@/types'
 
+/** Contribuyente según el catastro del SRI. */
+export interface SriTaxpayer {
+  ruc: string
+  name: string
+  tradeName: string
+  address: string
+  status: string
+  taxpayerType: string
+  regime: string
+  keepsAccounting: boolean
+  specialTaxpayer: boolean
+}
+
 /** Recursos de `/api/catalog/*` y el tipo que devuelve cada uno. */
 export interface CatalogResources {
   accounts: Account
@@ -53,6 +66,12 @@ class CatalogService extends APIBase {
   /** Tercero por RUC/cédula exacta; 404 si no existe. */
   async partyByIdentification(identification: string) {
     const { data } = await this.get<Party>(`catalog/parties/by-id/${encodeURIComponent(identification)}`)
+    return data
+  }
+
+  /** Nombre y dirección de un RUC según el catastro del SRI (502 si el SRI no responde). */
+  async sriTaxpayer(ruc: string) {
+    const { data } = await this.get<SriTaxpayer>(`catalog/parties/sri/${encodeURIComponent(ruc)}`)
     return data
   }
 }
