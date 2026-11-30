@@ -3,10 +3,12 @@ import { computed, ref } from 'vue'
 import FormField from '@/components/ui/FormField.vue'
 import BaseSwitch from '@/components/ui/BaseSwitch.vue'
 import BaseCombobox from '@/components/ui/BaseCombobox.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 import AccountPicker from '@/components/pickers/AccountPicker.vue'
 import { site } from '@/config/site'
+import { catalogService } from '@/services/catalog.service'
 import type { FormOf } from '@/composables/useEditor'
-import type { IdType, Party } from '@/types'
+import type { ApiError, IdType, Party } from '@/types'
 
 /** Formulario de tercero: datos generales y, según sus banderas, los de cliente y proveedor. */
 const form = defineModel<FormOf<Party>>({ required: true })
@@ -26,6 +28,31 @@ async function addList(name: string) {
   return value
 }
 
+// Consulta de RUC en el SRI: el botón reemplaza nombre y dirección; al salir del campo solo llena lo vacío.
+const isRuc = computed(() => /^\d{13}$/.test(form.value.identification ?? ''))
+const sriNote = ref('')
+const sriError = ref(false)
+async function fetchSri(overwrite = true) {
+  if (!isRuc.value) return
+  sriNote.value = t.sri.loading
+  sriError.value = false
+  try {
+    const sri = await catalogService.sriTaxpayer(form.value.identification)
+    form.value.idType = '04'
+    if (overwrite || !form.value.name) form.value.name = sri.name
+    if (sri.address && (overwrite || !form.value.address)) form.value.address = sri.address
+    if (sri.specialTaxpayer) form.value.customer.withholdsVat = true
+    sriNote.value = sri.status === 'ACTIVO' ? t.sri.found(sri.status, sri.taxpayerType) : t.sri.inactive
+    sriError.value = sri.status !== 'ACTIVO'
+  } catch (e) {
+    sriNote.value = (e as ApiError).message
+    sriError.value = true
+  }
+}
+function onIdChange() {
+  if (isRuc.value && !form.value.name) fetchSri(false)
+}
+
 const days = (value: string) => Math.max(0, Math.trunc(Number(value) || 0))
 </script>
 
@@ -35,7 +62,11 @@ const days = (value: string) => Math.max(0, Math.trunc(Number(value) || 0))
       <BaseCombobox id="pt-idtype" v-model="form.idType" :options="idTypes" />
     </FormField>
     <FormField v-bind="f.identification" for="pt-id" required>
-      <input id="pt-id" v-model.trim="form.identification" class="mono" inputmode="numeric" required :placeholder="t.ph.identification" />
+      <div class="id-row">
+        <input id="pt-id" v-model.trim="form.identification" class="mono" inputmode="numeric" autocomplete="off" spellcheck="false" required :placeholder="t.ph.identification" aria-describedby="pt-id-sri" @change="onIdChange" />
+        <BaseButton size="sm" icon="search" :disabled="!isRuc" :action="() => fetchSri()">{{ t.sri.fetch }}</BaseButton>
+      </div>
+      <p id="pt-id-sri" class="sri-note" :class="{ 'sri-note--warn': sriError }" role="status">{{ sriNote }}</p>
     </FormField>
     <FormField v-bind="f.name" for="pt-name" required full>
       <input id="pt-name" v-model="form.name" required :placeholder="t.ph.name" />
@@ -97,6 +128,24 @@ const days = (value: string) => Math.max(0, Math.trunc(Number(value) || 0))
 </template>
 
 <style scoped lang="scss">
+.id-row {
+  @include flex(row, center, flex-start, 0.5rem);
+  input {
+    flex: 1;
+    min-width: 0;
+  }
+}
+.sri-note {
+  margin: 0;
+  font-size: $text-xs;
+  color: $ink-muted;
+  &:empty {
+    display: none;
+  }
+  &--warn {
+    color: $danger;
+  }
+}
 .flags {
   @include flex(row, center, flex-start, 0.5rem 1.25rem);
   flex-wrap: wrap;
