@@ -71,6 +71,12 @@ export const catalogs = {
     customerSection: 'Datos de cliente',
     supplierSection: 'Datos de proveedor',
     idTypes: { '04': 'RUC', '05': 'Cédula', '06': 'Pasaporte', '07': 'Consumidor final' },
+    sri: {
+      fetch: 'Traer del SRI',
+      loading: 'Consultando el SRI…',
+      found: (status: string, type: string) => `Datos del SRI: ${type.toLowerCase()}, RUC ${status.toLowerCase()}.`,
+      inactive: 'Ojo: el SRI no tiene este RUC como activo.',
+    },
     idTypeHints: {
       '04': '13 dígitos. Empresas y personas con negocio. Código SRI 04.',
       '05': '10 dígitos. Personas sin RUC. Código SRI 05.',
